@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { TreeNode } from '../types';
 import { styles, NODE_COLORS, LINK_COLORS } from './TreeVisualization.styles';
-import { collectNeighborhoodIds, computeSearchLayout, derivePrunedChoices, type LayoutPoint, type PrunedChoice, type SearchLayout } from '../utils/treeLayout';
-import { computeFitTransform, computeFocusTransform, MIN_ZOOM, type CameraTransform, type Viewport } from '../utils/treeCamera';
+import { boundsOfNodes, collectNeighborhoodIds, computeSearchLayout, derivePrunedChoices, type LayoutPoint, type PrunedChoice, type SearchLayout } from '../utils/treeLayout';
+import { computeFitTransform, computeFocusTransform, MIN_FIT_ZOOM, type Bounds, type CameraTransform, type Viewport } from '../utils/treeCamera';
 
 /**
- * n=8 expands to ~7000 nodes; rendering them all with per-element transitions
- * freezes the animation. Above this budget the view switches to an "empty-canvas"
- * mode that keeps the camera following the CURRENT node so the cursor is always
- * visible (the orange node on the left edge at n=8 in the old view).
+ * n=7/8 expand to 2000/7000 nodes. Rendering them all would drop the animation
+ * to a crawl, so above this budget the view renders only the current node's
+ * neighborhood (path, children, siblings) while the camera keeps following.
  */
 const MAX_RENDERED_NODES = 700;
 
@@ -28,7 +27,7 @@ interface TreeVisualizationProps {
 const NODE_RADIUS = 22;
 const LEVEL_GAP = 84;
 const NODE_GAP = 64;
-const CAMERA_ZOOM_FLOOR = MIN_ZOOM;
+const CAMERA_ZOOM_FLOOR = MIN_FIT_ZOOM;
 
 function treeTransitionMs(): number {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
@@ -221,8 +220,10 @@ export function TreeVisualization({ treeData, currentNodeId, width, height, curr
     cameraModeRef.current = mode === 'overview' ? 'manual' : 'follow';
     setCameraMode(mode === 'overview' ? 'manual' : 'follow');
 
+    // Overview frames what playback has already revealed, not the abstract
+    // grid of the full tree: otherwise early steps collapse into a corner.
     const target = mode === 'overview'
-      ? computeFitTransform(layout.bounds, viewport, NODE_RADIUS + 18, 1)
+      ? computeFitTransform(revealedBoundsOr(treeData, layout, currentNodeId), viewport, NODE_RADIUS + 18, 1)
       : computeFocusTransform(currentPoint, viewport, 1, 0.28);
     applyTransform(svgRef.current, zoomRef.current, width, height, target, cameraTransitionMs());
   };
@@ -344,6 +345,22 @@ function drawPrunedChoices(
     g.select<SVGTextElement>('.pruned-label').attr('x', x).attr('y', y).text(choice.label);
     g.select<SVGTextElement>('.pruned-reason').attr('x', x).attr('y', y).text(reasonText(choice));
   });
+}
+
+/**
+ * Bounds of the nodes the viewer can actually see. In the large-tree mode that
+ * is the current neighborhood, otherwise every revealed node.
+ */
+function revealedBoundsOr(tree: TreeNode, layout: SearchLayout, currentNodeId: string | null): Bounds {
+  const ids = layout.nodeCount > MAX_RENDERED_NODES
+    ? Array.from(collectNeighborhoodIds(tree, currentNodeId))
+    : collectVisibleIds(tree);
+  const found = boundsOfNodes(ids, layout.positions);
+  return found ?? layout.bounds;
+}
+
+function collectVisibleIds(root: TreeNode): string[] {
+  return flattenVisible(root).map(node => node.id);
 }
 
 function resolvePointOf(tree: TreeNode, currentNodeId: string | null, layout: SearchLayout): LayoutPoint | null {

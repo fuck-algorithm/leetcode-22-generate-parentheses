@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeFitTransform, computeFocusTransform, MAX_ZOOM, MIN_ZOOM } from './treeCamera';
+import { computeFitTransform, computeFocusTransform, MAX_ZOOM, MIN_FIT_ZOOM, MIN_ZOOM } from './treeCamera';
 
 const viewport = { width: 800, height: 600 };
 
@@ -43,7 +43,7 @@ describe('computeFitTransform', () => {
     expect(t.k).toBeLessThan(0.2);
     const bottom = bounds.maxY * t.k + t.y;
     expect(bottom).toBeLessThanOrEqual(viewport.height);
-    expect(t.k).toBeGreaterThanOrEqual(MIN_ZOOM);
+    expect(t.k).toBeGreaterThanOrEqual(MIN_FIT_ZOOM);
   });
 
   it('never zooms in beyond 1:1 for a tiny tree', () => {

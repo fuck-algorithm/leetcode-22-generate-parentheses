@@ -42,7 +42,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'flex',
     flexDirection: 'column',
     minHeight: 0,
-    maxHeight: 200,
+    maxHeight: 220,
   },
   header: {
     display: 'flex',

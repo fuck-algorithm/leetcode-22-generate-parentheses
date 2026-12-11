@@ -32,6 +32,8 @@ export interface Bounds {
 
 export const MIN_ZOOM = 0.12;
 export const MAX_ZOOM = 1.6;
+/** Overview ("fit all") needs to go below the interactive floor to show whole trees. */
+export const MIN_FIT_ZOOM = 0.02;
 export const NODE_PADDING = 36;
 
 /**
@@ -66,7 +68,7 @@ export function computeFitTransform(
   const paddedWidth = Math.max(1, bounds.maxX - bounds.minX + padding * 2);
   const paddedHeight = Math.max(1, bounds.maxY - bounds.minY + padding * 2);
   const rawScale = Math.min(maxScale, viewport.width / paddedWidth, viewport.height / paddedHeight);
-  const k = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, rawScale));
+  const k = Math.max(MIN_FIT_ZOOM, Math.min(MAX_ZOOM, rawScale));
   return {
     k,
     x: viewport.width / 2 - ((bounds.minX + bounds.maxX) / 2) * k,
