@@ -137,26 +137,26 @@ describe('Code-Tree Synchronization', () => {
           // Verify code line corresponds to the action type
           switch (step.action) {
             case 'add_left':
-              // Adding left bracket should highlight line 15 (current.append('('))
-              expect(displayValues.highlightedLine).toBe(15);
+              // Adding left bracket should highlight line 16 (current.append('('))
+              expect(displayValues.highlightedLine).toBe(16);
               break;
             case 'add_right':
-              // Adding right bracket should highlight line 21 (current.append(')'))
-              expect(displayValues.highlightedLine).toBe(21);
+              // Adding right bracket should highlight line 22 (current.append(')'))
+              expect(displayValues.highlightedLine).toBe(22);
               break;
             case 'complete':
-              // Complete should highlight line 10 (result.add(...))
-              expect(displayValues.highlightedLine).toBe(10);
+              // Complete should highlight line 11 (result.add(...))
+              expect(displayValues.highlightedLine).toBe(11);
               break;
             case 'backtrack':
               // Backtrack should highlight line 17 or 23 (deleteCharAt)
-              expect([17, 23]).toContain(displayValues.highlightedLine);
+              expect([18, 24]).toContain(displayValues.highlightedLine);
               break;
           }
           
           // Verify the node ID is present in the step
           expect(step.nodeId).toBeDefined();
-          expect(step.nodeId.startsWith('node-')).toBe(true);
+          expect(step.nodeId === 'root' || step.nodeId.startsWith('node-')).toBe(true);
         }
       }),
       { numRuns: 100 }

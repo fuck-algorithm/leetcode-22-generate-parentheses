@@ -13,6 +13,7 @@ export function buildTreeFromSteps(steps: GenerationStep[], n: number): TreeNode
   // Create root node
   const root: TreeNode = {
     id: 'root',
+    parentId: null,
     value: '',
     path: '',
     children: [],
@@ -27,6 +28,7 @@ export function buildTreeFromSteps(steps: GenerationStep[], n: number): TreeNode
       // Skip root initialization step
       if (step.parentNodeId === null && step.currentString === '') {
         nodeMap.set(step.nodeId, root);
+        root.activePath = true;
         continue;
       }
 
@@ -35,13 +37,14 @@ export function buildTreeFromSteps(steps: GenerationStep[], n: number): TreeNode
 
       const newNode: TreeNode = {
         id: step.nodeId,
+        parentId: parentNode.id,
         value: step.action === 'add_left' ? '(' : ')',
         path: step.currentString,
         children: [],
         status: 'pending',
         leftRemaining: step.leftRemaining,
         rightRemaining: step.rightRemaining,
-        annotation: generateActionAnnotation(step.action, step.leftRemaining, step.rightRemaining, n),
+        annotation: generateActionAnnotation(step.action),
       };
 
       // Determine node status and set pruneReason if needed
@@ -63,6 +66,7 @@ export function buildTreeFromSteps(steps: GenerationStep[], n: number): TreeNode
     }
   }
 
+  applyVisibility(root, new Set(['root']));
   return root;
 }
 
@@ -76,19 +80,11 @@ export function generateAnnotation(leftRemaining: number, rightRemaining: number
 /**
  * Generates action annotation text for a node showing the action taken.
  */
-export function generateActionAnnotation(
-  action: 'add_left' | 'add_right',
-  leftRemaining: number,
-  rightRemaining: number,
-  n: number
-): string {
-  const usedLeft = n - leftRemaining;
-  const usedRight = n - rightRemaining;
-  
+export function generateActionAnnotation(action: 'add_left' | 'add_right'): string {
   if (action === 'add_left') {
-    return `添加( open=${usedLeft}`;
+    return '选左括号 (';
   } else {
-    return `添加) close=${usedRight}`;
+    return '选右括号 )';
   }
 }
 
@@ -180,26 +176,57 @@ export function getNodeById(root: TreeNode, id: string): TreeNode | null {
  * @param currentStepIndex - Current step index
  */
 export function updateTreeStatus(root: TreeNode, steps: GenerationStep[], currentStepIndex: number): void {
-  // Reset all nodes to pending
+  // Rebuild status from the selected snapshot so previous branches remain visibly explored.
   resetNodeStatus(root);
-  
+  const visitedIds = new Set<string>();
+  const activePathIds = new Set<string>();
+  const visibleIds = new Set<string>(['root']);
+
   // Process steps up to current index
   for (let i = 0; i <= currentStepIndex && i < steps.length; i++) {
     const step = steps[i];
     const node = getNodeById(root, step.nodeId);
     
     if (node) {
-      if (step.action === 'complete') {
-        node.status = 'valid';
-      } else if (i === currentStepIndex) {
-        node.status = 'exploring';
+      visitedIds.add(node.id);
+      visibleIds.add(node.id);
+      if (node.parentId) visibleIds.add(node.parentId);
+      if (i === currentStepIndex) {
+        let active: TreeNode | null = node;
+        while (active) {
+          activePathIds.add(active.id);
+          active = active.parentId ? getNodeById(root, active.parentId) : null;
+        }
       }
+      if (step.action === 'complete') node.status = 'valid';
+      else if (i === currentStepIndex) node.status = 'exploring';
+      else if (step.action === 'add_left' || step.action === 'add_right') node.explored = true;
     }
   }
+  for (const id of activePathIds) {
+    const node = getNodeById(root, id);
+    if (node) {
+      node.activePath = true;
+      visibleIds.add(id);
+    }
+  }
+  applyVisibility(root, visibleIds);
+  for (const id of visitedIds) {
+    const node = getNodeById(root, id);
+    if (node && node.status === 'pending') node.status = 'exploring';
+  }
+}
+
+function applyVisibility(node: TreeNode, visibleIds: Set<string>): void {
+  node.visible = visibleIds.has(node.id);
+  for (const child of node.children) applyVisibility(child, visibleIds);
 }
 
 function resetNodeStatus(node: TreeNode): void {
   node.status = 'pending';
+  node.explored = false;
+  node.activePath = false;
+  node.visible = false;
   for (const child of node.children) {
     resetNodeStatus(child);
   }

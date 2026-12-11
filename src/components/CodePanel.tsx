@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { VariablesState, ChangedVariable, GenerationStep } from '../types';
 
 export interface CodePanelProps {
@@ -52,6 +52,22 @@ const LINE_VARIABLES: Record<number, string[]> = {
   22: ['current'],
   23: ['open', 'close + 1'],
   24: ['current'],
+};
+
+// 每一步正在执行的那一行，用一句人话说明「这一行在干什么」
+const LINE_MEANINGS: Record<number, string> = {
+  8: '进入 backtrack：拿到当前串、已用左/右括号数、上限 max',
+  10: '终止判断：括号串长度达到 2n 了吗？',
+  11: '收录答案：把当前括号串复制进 result',
+  12: 'return：结束这一层递归，回到上一层',
+  15: '规则①：左括号还没用完（open < max）',
+  16: '执行：在末尾追加左括号 (',
+  17: '递归：带着 open+1 继续往下构造',
+  18: '回溯：撤销刚加的 ( ，恢复原串',
+  21: '规则②：已用右括号少于左括号（close < open）',
+  22: '执行：在末尾追加右括号 )',
+  23: '递归：带着 close+1 继续往下构造',
+  24: '回溯：撤销刚加的 ) ，恢复原串',
 };
 
 // Syntax highlighting for Java code
@@ -173,6 +189,23 @@ export function CodePanel({
   showVariablesPanel
 }: CodePanelProps) {
   const [changedHighlight, setChangedHighlight] = useState<ChangedVariable>(null);
+  const codeSectionRef = useRef<HTMLDivElement>(null);
+  const lineRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  // Auto-scroll the highlighted line into view so the debugger always shows
+  // the statement under execution, even in a short panel.
+  useEffect(() => {
+    const section = codeSectionRef.current;
+    const line = lineRefs.current[highlightedLine - 1];
+    if (!section || !line) return;
+    const sectionRect = section.getBoundingClientRect();
+    const lineRect = line.getBoundingClientRect();
+    if (lineRect.top < sectionRect.top) {
+      section.scrollTop -= sectionRect.top - lineRect.top + 24;
+    } else if (lineRect.bottom > sectionRect.bottom) {
+      section.scrollTop += lineRect.bottom - sectionRect.bottom + 24;
+    }
+  }, [highlightedLine]);
   
   // Handle variable change highlighting
   useEffect(() => {
@@ -193,9 +226,15 @@ export function CodePanel({
         </span>
         <span style={styles.headerBadge}>DEBUG</span>
       </div>
-      
+
+      {/* 本行在做什么：让高亮行与顶部解说对应 */}
+      <div style={styles.lineExplainer} data-line={highlightedLine}>
+        <span style={styles.lineExplainerTag}>L{highlightedLine}</span>
+        <span style={styles.lineExplainerText}>{LINE_MEANINGS[highlightedLine] ?? '按规则继续构造括号串'}</span>
+      </div>
+
       {/* Code Section with inline debug values */}
-      <div style={styles.codeSection}>
+      <div ref={codeSectionRef} style={styles.codeSection}>
         <pre style={styles.code}>
           {JAVA_CODE.map((line, index) => {
             const lineNum = index + 1;
@@ -203,6 +242,7 @@ export function CodePanel({
             return (
               <div
                 key={index}
+                ref={element => { lineRefs.current[lineNum - 1] = element; }}
                 style={{
                   ...styles.line,
                   ...(isHighlighted ? styles.lineHighlighted : {})
@@ -322,6 +362,32 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: '3px',
     fontSize: '9px',
     fontWeight: 600,
+  },
+  lineExplainer: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    padding: '5px 12px',
+    backgroundColor: '#3a3324',
+    borderBottom: '1px solid #4a4232',
+    color: '#ffe9a8',
+    fontSize: '10px',
+    lineHeight: 1.35,
+  },
+  lineExplainerTag: {
+    flexShrink: 0,
+    padding: '1px 6px',
+    borderRadius: 3,
+    backgroundColor: '#ffcc00',
+    color: '#2b2614',
+    fontWeight: 800,
+    fontFamily: 'Consolas, monospace',
+    fontSize: '9px',
+  },
+  lineExplainerText: {
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   codeSection: {
     flex: 1,

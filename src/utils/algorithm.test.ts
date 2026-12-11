@@ -25,7 +25,7 @@ describe('generateParentheses', () => {
   it('Property 9: should generate exactly Catalan(n) valid combinations', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 8 }), (n) => {
-        const { results } = generateParentheses(n);
+        const { steps, results } = generateParentheses(n);
         const expectedCount = catalanNumber(n);
         
         // Check count matches Catalan number
@@ -37,6 +37,10 @@ describe('generateParentheses', () => {
           expect(isValidParentheses(result)).toBe(true);
         }
         
+        // Every visual step carries a semantic operation, narration and code anchor.
+        expect(steps.every(step => step.operation && step.narration.trim() && step.anchorIds.length > 0)).toBe(true);
+        expect(steps.every(step => step.callStack.length === step.callStack[step.callStack.length - 1].depth + 1)).toBe(true);
+
         // Check no duplicates
         const uniqueResults = new Set(results);
         expect(uniqueResults.size).toBe(results.length);
@@ -59,6 +63,22 @@ describe('generateParentheses', () => {
     const { results } = generateParentheses(3);
     expect(results.length).toBe(5);
     expect(results.sort()).toEqual(['((()))', '(()())', '(())()', '()(())', '()()()'].sort());
+  });
+});
+
+describe('semantic animation snapshots', () => {
+  it('records a real recursion stack and restores the parent frame on backtrack', () => {
+    const { steps } = generateParentheses(2);
+    const add = steps.find(step => step.action === 'add_left' && step.currentString === '((');
+    const backtrack = steps.find(step => step.action === 'backtrack' && step.currentString === '(');
+    expect(add?.callStack.map(frame => frame.current)).toEqual(['', '(', '((']);
+    expect(backtrack?.callStack.map(frame => frame.current)).toEqual(['', '(']);
+  });
+
+  it('assigns non-empty, distinct narration to adjacent steps', () => {
+    const { steps } = generateParentheses(3);
+    expect(steps.every(step => step.operation && step.anchorIds.length > 0 && step.narration.length > 10)).toBe(true);
+    expect(steps.every((step, index) => index === 0 || step.narration !== steps[index - 1].narration)).toBe(true);
   });
 });
 

@@ -49,3 +49,7 @@ coverage/
 # Temporary folders
 tmp/
 temp/
+
+# 本地状态栏 / 构建缓存
+server-url.txt
+tsconfig.tsbuildinfo

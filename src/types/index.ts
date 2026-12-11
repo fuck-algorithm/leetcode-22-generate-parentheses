@@ -1,6 +1,7 @@
 // Tree Node representing a state in the backtracking tree
 export interface TreeNode {
   id: string;
+  parentId?: string | null;
   value: string;           // Current bracket character '(' or ')'
   path: string;            // Full path from root to current node
   children: TreeNode[];
@@ -9,6 +10,9 @@ export interface TreeNode {
   rightRemaining: number;
   annotation?: string;     // Node annotation text (e.g., "L:2 R:3")
   pruneReason?: string;    // Reason for pruning (only when status is 'pruned')
+  explored?: boolean;      // Whether this branch has appeared in a played step
+  activePath?: boolean;    // Whether this node is an ancestor of the current step
+  visible?: boolean;       // Whether this branch has been revealed by playback
 }
 
 // Edge label for tree visualization
@@ -41,10 +45,24 @@ export interface VariablesState {
   changedVariable: ChangedVariable;  // Recently changed variable for highlighting
 }
 
+export interface CallStackFrame {
+  depth: number;
+  current: string;
+  open: number;
+  close: number;
+  max: number;
+}
+
 // A single step in the generation process
+export type StepOperation = 'init' | 'insert' | 'recurse' | 'return' | 'done';
+
 export interface GenerationStep {
   id: string;
   action: 'add_left' | 'add_right' | 'backtrack' | 'complete';
+  operation: StepOperation;
+  narration: string;
+  anchorIds: string[];
+  callStack: CallStackFrame[];
   currentString: string;
   leftRemaining: number;
   rightRemaining: number;

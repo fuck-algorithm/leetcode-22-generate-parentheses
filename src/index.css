@@ -14,3 +14,60 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
   background-color: #f5f5f5;
 }
+
+@media (max-width: 1100px) {
+  .app-shell {
+    min-height: 100vh;
+    height: auto !important;
+    overflow: auto !important;
+  }
+  .workspace {
+    flex-direction: column;
+    flex: none !important;
+  }
+  .guide-panel { width: 100% !important; max-height: 190px; overflow: auto; }
+  .tree-panel { width: 100%; height: 70vh; min-height: 480px; flex: none !important; }
+  .side-panel { width: 100% !important; max-height: none; overflow: visible !important; }
+  .side-panel > * { flex-shrink: 0; }
+}
+
+@media (max-width: 600px) {
+  .app-shell { padding: 4px 8px !important; }
+  .app-shell > header { min-height: 32px !important; }
+  .app-shell > .controls { flex-direction: column; align-items: stretch !important; }
+  .app-shell > .controls > * { width: 100%; }
+  .guide-panel { max-height: 150px; }
+  .tree-panel { height: 58vh; min-height: 390px; }
+  .side-panel { gap: 8px !important; }
+}
+
+/* 窄屏：图例收成一行，不再压住搜索树 */
+.legend-compact { display: none !important; }
+@media (max-width: 900px) {
+  .tree-legend { display: none !important; }
+  .legend-compact {
+    display: flex !important;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 4px 10px 6px;
+    background: #fff;
+    border-bottom: 1px solid #e3ebe8;
+    font-size: 9px;
+    color: #5b746c;
+    flex-shrink: 0;
+  }
+  .legend-compact .legend-dot { width: 8px; height: 8px; }
+  .level-badge { left: 8px !important; right: auto !important; max-width: calc(100% - 140px) !important; top: 38px !important; }
+  .camera-controls { bottom: 6px !important; right: 6px !important; }
+  .camera-controls button { padding: 3px 7px !important; font-size: 9px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

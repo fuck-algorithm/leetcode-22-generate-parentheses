@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { buildTreeFromSteps, getNodeById, isValidPath, isValidPrefix } from './treeBuilder';
+import { buildTreeFromSteps, getNodeById, isValidPath, isValidPrefix, updateTreeStatus } from './treeBuilder';
 import { generateParentheses } from './algorithm';
 import { TreeNode } from '../types';
 
@@ -23,6 +23,40 @@ describe('buildTreeFromSteps', () => {
    * with the new bracket.
    * **Validates: Requirements 2.2**
    */
+  it('reveals branches only when playback reaches them and preserves them after returning', () => {
+    const { steps } = generateParentheses(2);
+    const tree = buildTreeFromSteps(steps, 2);
+    expect(tree.visible).toBe(true);
+    expect(tree.children.every(child => !child.visible)).toBe(true);
+
+    const firstBranchIndex = steps.findIndex(step => step.action === 'add_left' && step.currentString === '(');
+    updateTreeStatus(tree, steps, firstBranchIndex);
+    const firstBranch = getNodeById(tree, steps[firstBranchIndex].nodeId)!;
+    expect(firstBranch.visible).toBe(true);
+    expect(firstBranch.children.every(child => !child.visible)).toBe(true);
+
+    const deeperIndex = steps.findIndex(step => step.action === 'add_left' && step.currentString === '((');
+    updateTreeStatus(tree, steps, deeperIndex);
+    expect(firstBranch.children.some(child => child.visible)).toBe(true);
+
+    const returnIndex = steps.findIndex((step, index) => index > deeperIndex && step.action === 'backtrack' && step.currentString === '(');
+    updateTreeStatus(tree, steps, returnIndex);
+    expect(firstBranch.children.some(child => child.visible)).toBe(true);
+  });
+
+  it('keeps the explored branch marked when the selected step moves back to its parent', () => {
+    const { steps } = generateParentheses(2);
+    const tree = buildTreeFromSteps(steps, 2);
+    const deepBranchStep = steps.findIndex(step => step.currentString === '((' && step.action === 'add_left');
+    updateTreeStatus(tree, steps, deepBranchStep);
+    const deepNode = getNodeById(tree, steps[deepBranchStep].nodeId);
+    expect(deepNode?.status).toBe('exploring');
+    const backtrackIndex = steps.findIndex((step, index) => index > deepBranchStep && step.action === 'backtrack' && step.currentString === '(');
+    updateTreeStatus(tree, steps, backtrackIndex);
+    expect(getNodeById(tree, steps[deepBranchStep].nodeId)?.status).toBe('exploring');
+    expect(getNodeById(tree, steps[deepBranchStep].parentNodeId!)?.status).toBe('exploring');
+  });
+
   it('Property 3: should maintain tree structure integrity - child path equals parent path + bracket', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 6 }), (n) => {
@@ -171,10 +205,8 @@ describe('Node Annotations', () => {
             expect(node.pruneReason).toBeDefined();
             expect(node.annotation).toBe(node.pruneReason);
           } else {
-            // Normal nodes should have some annotation (format may vary)
-            expect(node.annotation).toBeDefined();
-            expect(typeof node.annotation).toBe('string');
-            expect(node.annotation!.length).toBeGreaterThan(0);
+            // Normal nodes should explain the selected branch without duplicating counters.
+            expect(['选左括号 (', '选右括号 )']).toContain(node.annotation);
           }
         }
       }),

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { InputPanel } from './components/InputPanel';
 import { ControlPanel } from './components/ControlPanel';
 import { TreeVisualization } from './components/TreeVisualization';
-import { StatePanel } from './components/StatePanel';
+import { DecisionPanel } from './components/DecisionPanel';
 import { CodePanel, getCodePanelValues } from './components/CodePanel';
 import { ResultsPanel } from './components/ResultsPanel';
 import { AlgorithmGuide } from './components/AlgorithmGuide';
@@ -23,6 +23,7 @@ function App() {
   });
 
   const currentStep = algorithm.getStepAt(animation.currentStepIndex);
+  const prevStep = animation.currentStepIndex > 0 ? algorithm.getStepAt(animation.currentStepIndex - 1) : null;
   const currentResults = algorithm.getResultsUpToStep(animation.currentStepIndex);
 
   const handleGenerate = useCallback((n: number) => {
@@ -71,7 +72,7 @@ function App() {
   }, [algorithm.isInitialized]);
 
   return (
-    <div style={styles.container}>
+    <div className="app-shell" style={styles.container}>
       <header style={styles.header}>
         <h1 style={styles.title}>
           <a 
@@ -124,9 +125,9 @@ function App() {
         />
       </div>
 
-      <div style={styles.main}>
+      <main className="workspace" style={styles.main}>
         {/* 左侧算法思路介绍 */}
-        <div style={styles.leftPanel}>
+        <div className="guide-panel" style={styles.leftPanel}>
           <AlgorithmGuide 
             n={algorithm.n} 
             currentAction={currentStep?.action}
@@ -134,25 +135,23 @@ function App() {
         </div>
 
         {/* 中间树形可视化 - 主角 */}
-        <div id="tree-container" style={styles.treeContainer}>
+        <div id="tree-container" className="tree-panel" style={styles.treeContainer}>
           <TreeVisualization
             treeData={algorithm.treeData}
             currentNodeId={currentStep?.nodeId || null}
             width={dimensions.width}
             height={dimensions.height}
             currentAction={currentStep?.action}
+            narration={currentStep?.narration}
+            operation={currentStep?.operation}
+            stepIndex={animation.currentStepIndex}
+            totalSteps={algorithm.totalSteps}
           />
         </div>
 
         {/* 右侧代码和变量面板 */}
-        <div style={styles.sidePanel}>
-          <StatePanel
-            currentPath={currentStep?.currentString || ''}
-            leftCount={currentStep?.leftRemaining || algorithm.n}
-            rightCount={currentStep?.rightRemaining || algorithm.n}
-            totalSteps={algorithm.totalSteps}
-            currentStep={animation.currentStepIndex}
-          />
+        <div className="side-panel" style={styles.sidePanel}>
+          <DecisionPanel step={currentStep} n={algorithm.n} prevStep={prevStep} />
           <CodePanel
             {...getCodePanelValues(currentStep, algorithm.n)}
           />
@@ -165,7 +164,7 @@ function App() {
             isComplete={animation.isAtEnd}
           />
         </div>
-      </div>
+      </main>
 
       {/* 微信群悬浮球 */}
       <WechatFloat />

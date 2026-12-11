@@ -1,4 +1,4 @@
-import { GenerationStep } from '../types';
+import { CallStackFrame, GenerationStep } from '../types';
 
 let stepCounter = 0;
 let nodeCounter = 0;
@@ -15,12 +15,17 @@ export function generateParentheses(n: number): { steps: GenerationStep[]; resul
   const results: string[] = [];
   stepCounter = 0;
   nodeCounter = 0;
+  const initialCallStack: CallStackFrame[] = [{ depth: 0, current: '', open: 0, close: 0, max: n }];
 
   // Create root node step (entering backtrack function)
-  const rootNodeId = `node-${nodeCounter++}`;
+  const rootNodeId = 'root';
   steps.push({
     id: `step-${stepCounter++}`,
     action: 'add_left',
+    operation: 'init',
+    narration: `初始化空路径：还需放入 ${n} 对括号，递归从左括号开始构造。`,
+    anchorIds: ['backtrack-signature'],
+    callStack: initialCallStack,
     currentString: '',
     leftRemaining: n,
     rightRemaining: n,
@@ -39,7 +44,7 @@ export function generateParentheses(n: number): { steps: GenerationStep[]; resul
     changedVariable: null
   });
 
-  backtrack('', 0, 0, n, steps, results, rootNodeId, 1);
+  backtrack('', 0, 0, n, steps, results, rootNodeId, 0, initialCallStack);
 
   return { steps, results };
 }
@@ -52,7 +57,8 @@ function backtrack(
   steps: GenerationStep[],
   results: string[],
   parentNodeId: string,
-  depth: number
+  depth: number,
+  callStack: CallStackFrame[]
 ): void {
   const leftRemaining = max - open;
   const rightRemaining = max - close;
@@ -63,13 +69,17 @@ function backtrack(
     steps.push({
       id: `step-${stepCounter++}`,
       action: 'complete',
+      operation: 'done',
+      narration: `路径 ${current} 已包含 ${2 * max} 个括号且左右匹配，因此收录为一个答案。`,
+      anchorIds: ['result-add'],
+      callStack,
       currentString: current,
       leftRemaining: 0,
       rightRemaining: 0,
       nodeId: parentNodeId,
       parentNodeId: null,
       isValid: true,
-      codeLine: 10,  // Line: result.add(current.toString());
+      codeLine: 11,  // Line: result.add(current.toString());
       callStackDepth: depth,
       variables: {
         current,
@@ -88,18 +98,23 @@ function backtrack(
     const newNodeId = `node-${nodeCounter++}`;
     const newString = current + '(';
     const newOpen = open + 1;
-    
+    const childCallStack = [...callStack, { depth: depth + 1, current: newString, open: newOpen, close, max }];
+
     // Step for current.append('(')
     steps.push({
       id: `step-${stepCounter++}`,
       action: 'add_left',
+      operation: 'insert',
+      narration: `在路径 ${current || 'ε'} 末尾添加“(”，因为左括号尚未用完，后续才有机会闭合配对。`,
+      anchorIds: ['append-left'],
+      callStack: childCallStack,
       currentString: newString,
       leftRemaining: max - newOpen,
       rightRemaining: rightRemaining,
       nodeId: newNodeId,
       parentNodeId: parentNodeId,
       isValid: true,
-      codeLine: 15,  // Line: current.append('(');
+      codeLine: 16,  // Line: current.append('(');
       callStackDepth: depth,
       variables: {
         current: newString,
@@ -111,19 +126,23 @@ function backtrack(
       changedVariable: 'current'
     });
 
-    backtrack(newString, newOpen, close, max, steps, results, newNodeId, depth + 1);
+    backtrack(newString, newOpen, close, max, steps, results, newNodeId, depth + 1, childCallStack);
 
     // Backtrack step: current.deleteCharAt(...)
     steps.push({
       id: `step-${stepCounter++}`,
       action: 'backtrack',
+      operation: 'return',
+      narration: `当前子分支已探索完，撤销末尾括号并恢复父路径 ${current || 'ε'}，再尝试另一种选择。`,
+      anchorIds: ['delete-last'],
+      callStack,
       currentString: current,
       leftRemaining: leftRemaining,
       rightRemaining: rightRemaining,
       nodeId: parentNodeId,
       parentNodeId: null,
       isValid: true,
-      codeLine: 17,  // Line: current.deleteCharAt(current.length() - 1);
+      codeLine: 18,  // Line: current.deleteCharAt(current.length() - 1);
       callStackDepth: depth,
       variables: {
         current,
@@ -141,18 +160,23 @@ function backtrack(
     const newNodeId = `node-${nodeCounter++}`;
     const newString = current + ')';
     const newClose = close + 1;
-    
+    const childCallStack = [...callStack, { depth: depth + 1, current: newString, open, close: newClose, max }];
+
     // Step for current.append(')')
     steps.push({
       id: `step-${stepCounter++}`,
       action: 'add_right',
+      operation: 'insert',
+      narration: `在路径 ${current} 末尾添加“)”，因为已有未闭合的左括号可匹配，前缀始终保持合法。`,
+      anchorIds: ['append-right'],
+      callStack: childCallStack,
       currentString: newString,
       leftRemaining: leftRemaining,
       rightRemaining: max - newClose,
       nodeId: newNodeId,
       parentNodeId: parentNodeId,
       isValid: true,
-      codeLine: 21,  // Line: current.append(')');
+      codeLine: 22,  // Line: current.append(')');
       callStackDepth: depth,
       variables: {
         current: newString,
@@ -164,19 +188,23 @@ function backtrack(
       changedVariable: 'current'
     });
 
-    backtrack(newString, open, newClose, max, steps, results, newNodeId, depth + 1);
+    backtrack(newString, open, newClose, max, steps, results, newNodeId, depth + 1, childCallStack);
 
     // Backtrack step: current.deleteCharAt(...)
     steps.push({
       id: `step-${stepCounter++}`,
       action: 'backtrack',
+      operation: 'return',
+      narration: `当前子分支已探索完，撤销末尾括号并恢复父路径 ${current || 'ε'}，再尝试另一种选择。`,
+      anchorIds: ['delete-last'],
+      callStack,
       currentString: current,
       leftRemaining: leftRemaining,
       rightRemaining: rightRemaining,
       nodeId: parentNodeId,
       parentNodeId: null,
       isValid: true,
-      codeLine: 23,  // Line: current.deleteCharAt(current.length() - 1);
+      codeLine: 24,  // Line: current.deleteCharAt(current.length() - 1);
       callStackDepth: depth,
       variables: {
         current,
